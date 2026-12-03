@@ -25,3 +25,40 @@ venv/
 .env
 .env.*
 !.env.example
+
+# 测试与覆盖率产物
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+reports/
+report.json
+
+# 缓存与工具目录
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+*.egg-info/
+build/
+dist/
+
+# 本地数据库与备份
+*.sqlite
+*.sqlite3
+hotel.db*
+data/
+
+# 密钥与证书文件（除样例外一律不入库）
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# Office 与系统临时文件（补充）
+*.tmp~
+*.swp
+*.swo

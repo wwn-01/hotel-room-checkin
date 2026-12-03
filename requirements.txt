@@ -1,0 +1,10 @@
+# 山海旅居｜酒店房态与入住协同系统 - 本地开发完整依赖
+# 安装：pip install -r requirements.txt
+# 说明：src/requirements.txt 为Docker镜像使用的历史最小清单，原样保留。
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.0
+PyJWT>=2.8
+python-multipart>=0.0.9
+python-dotenv>=1.0
+pytest>=8.0
