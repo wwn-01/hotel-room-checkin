@@ -1,3 +1,14 @@
+"""酒店房态与入住协同 MVP —— FastAPI 应用入口与路由编排层。
+
+职责边界：
+- 本模块只做请求校验、鉴权依赖挂载、业务规则调用与结果封装，不承载知识检索实现。
+- 房态规则来自 ``docs/knowledge_base/hotel_rule.md``，由 ``_can_checkin`` 做文本兼容判定。
+- 所有状态变更、工单创建与入住校验结果均写入 ``audit_log``，便于事后回放。
+- 智能体只输出建议与工单，不自动办理入住、不开锁、不强制核验客人。
+
+接口分组：认证（/login）、房态（/rooms、/room/*）、工单（/workorder）、
+审计（/logs）、探活（/health）、知识问答（/rag/*、/knowledge/*）。
+"""
 from fastapi import FastAPI, Body, Depends, HTTPException
 from pydantic import BaseModel
 import os
@@ -22,6 +33,11 @@ DB_FILE = "hotel.db"
 
 # 初始化数据库表
 def init_db():
+    """首次启动时建表并写入演示数据；对旧库做 password_hash 列兼容迁移。
+
+    演示房间：302 未质检、303 可入住、304 维修中；演示账号写入加盐哈希，
+    避免仓库中出现明文口令。真实部署须通过 JWT_SECRET_KEY 覆盖演示密钥。
+    """
     conn = sqlite3.connect(DB_FILE)
     cur = conn.cursor()
     cur.execute('''
@@ -98,6 +114,7 @@ class LoginRequest(BaseModel):
 
 # 认证：查库校验密码，返回 JWT 所需的用户名与角色
 def authenticate_user(username: str, password: str):
+    """查库校验加盐密码；兼容旧库中的中文角色并统一映射为 admin/user。"""
     conn = sqlite3.connect(DB_FILE)
     row = conn.execute(
         "SELECT username, role, password_hash FROM user WHERE username=?", (username,)
@@ -111,6 +128,7 @@ def authenticate_user(username: str, password: str):
 
 # 日志记录
 def add_log(operator:str, content:str):
+    """所有敏感操作统一留痕；不记录口令与不必要的个人信息。"""
     conn = sqlite3.connect(DB_FILE)
     cur = conn.cursor()
     cur.execute("INSERT INTO audit_log(operator,content,create_time) VALUES (?,?,?)",(operator,content,time.time()))
@@ -129,6 +147,7 @@ def login(cred: LoginRequest):
 
 @app.get("/rooms")
 def get_all_rooms(role: str = Depends(get_current_user)):
+    """列出全部房间原始房态；只读取不改写，返回值附带调用方角色。"""
     conn = sqlite3.connect(DB_FILE)
     res = conn.execute("SELECT * FROM room").fetchall()
     conn.close()
@@ -136,6 +155,7 @@ def get_all_rooms(role: str = Depends(get_current_user)):
 
 @app.get("/room/{room_id}")
 def get_room(room_id:int, role: str = Depends(get_current_user)):
+    """按房间主键读取单间详情；房间不存在时返回 room=None，不抛异常。"""
     conn = sqlite3.connect(DB_FILE)
     r = conn.execute("SELECT * FROM room WHERE id=?",(room_id,)).fetchone()
     conn.close()
@@ -143,6 +163,7 @@ def get_room(room_id:int, role: str = Depends(get_current_user)):
 
 @app.post("/workorder")
 def create_workorder(wo: WorkOrderCreate, operator: str = Depends(require_admin)):
+    """管理员创建工单；工单状态固定为“新建”，创建人写入 result 之外的 creator 字段。"""
     conn = sqlite3.connect(DB_FILE)
     cur = conn.cursor()
     cur.execute("INSERT INTO workorder(room_id,wtype,status,creator,result) VALUES (?,?,?,?,?)",
@@ -155,6 +176,7 @@ def create_workorder(wo: WorkOrderCreate, operator: str = Depends(require_admin)
 
 @app.put("/room/{room_id}/status")
 def update_room_status(room_id:int, data: RoomStatusUpdate, operator: str = Depends(require_admin)):
+    """管理员更新房态文本与备注；写入审计日志，供后续回放状态变更链路。"""
     conn = sqlite3.connect(DB_FILE)
     cur = conn.cursor()
     cur.execute("UPDATE room SET status=?,remark=? WHERE id=?",(data.status,data.remark,room_id))
@@ -165,6 +187,7 @@ def update_room_status(room_id:int, data: RoomStatusUpdate, operator: str = Depe
 
 @app.get("/logs")
 def get_logs(role: str = Depends(require_admin)):
+    """管理员读取审计日志；普通用户访问会被 require_admin 拒绝并返回 403。"""
     conn = sqlite3.connect(DB_FILE)
     res = conn.execute("SELECT * FROM audit_log").fetchall()
     conn.close()
@@ -202,6 +225,7 @@ def checkin_check(room_id:int, operator: str = Depends(get_current_user)):
     ok, reason = _can_checkin(status)
     workorder_id = None
     if not ok:
+        # 异常一律转人工：自动生成质检复查工单，不覆盖原始房态，也不放行入住。
         conn = sqlite3.connect(DB_FILE)
         cur = conn.cursor()
         cur.execute("INSERT INTO workorder(room_id,wtype,status,creator,result) VALUES (?,?,?,?,?)",

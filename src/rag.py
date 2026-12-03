@@ -384,7 +384,11 @@ class KnowledgeBase:
 
     # ---------- 检索 ----------
     def search(self, query: str, top_k: int = 3) -> List[Dict]:
-        """兼容版检索：TF-IDF 加权打分（与历史行为一致），返回片段列表。"""
+        """兼容版检索：TF-IDF 加权打分（与历史行为一致），返回片段列表。
+
+        命中得分用于 ``answer()`` 的相关性闸门；知识库目录下的文档带 boost=1.5，
+        保证规则文件优先于普通访谈材料被召回。
+        """
         if not self.chunks:
             return []
         q_tokens = set(_tokenize(query))
@@ -489,7 +493,10 @@ def _local_answer(passages: List[Dict]) -> str:
 
 
 def answer(question: str, top_k: int = 3) -> Dict:
-    """RAG 问答：检索 -> 相关性判定 -> LLM/本地作答 -> 携带来源。"""
+    """RAG 问答：检索 -> 相关性判定 -> LLM/本地作答 -> 携带来源。
+
+    两级降级：无可靠命中或无密钥时不编造，明确转人工；LLM 调用异常也回退本地抽取。
+    """
     kb = get_kb()
     passages = kb.search(question, top_k=top_k)
     if not passages or passages[0]["score"] < MIN_RELEVANCE:

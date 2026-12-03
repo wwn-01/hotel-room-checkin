@@ -1,0 +1,11 @@
+﻿case_id,scene,priority,endpoint,method,room_id,setup_status,setup_remark,expected_http,expected_can_checkin,expected_reason_keyword,expect_workorder,notes
+TC001,S01 可入住房间校验,P0,checkin,POST,2,可入住,,200,true,可入住,false,303 初始可入住
+TC002,S01 清扫加质检通过,P0,checkin,POST,2,清扫完成，质检通过,,200,true,质检通过,false,文本状态兼容规则
+TC003,S02 仅清扫未质检,P0,checkin,POST,1,清扫完成，未质检,,200,false,未质检,true,核心痛点必须拦截并生成工单
+TC004,S03 质检不通过,P0,checkin,POST,1,质检不通过,,200,false,质检不通过,true,需重新清扫并复查
+TC005,S04 维修中拦截,P0,checkin,POST,3,维修中，水管故障,,200,false,维修,true,维修优先级最高
+TC006,S05 未知状态转人工,P1,checkin,POST,1,待确认,,200,false,人工核查,true,未知状态不得自动放行
+TC007,S18 健康检查,P1,health,GET,,,,200,,,,,无鉴权探活返回 status ok
+TC008,S15 无关问题转人工,P1,rag_irrelevant,POST,,,,200,,,,,need_human 应为 true
+TC009,S16 普通用户越权,P1,permission,GET,,,,403,,,,,user 访问 /logs 应被拒绝
+TC010,S01 登录换取令牌,P0,login,POST,,,,200,,,,,admin 登录返回 access_token

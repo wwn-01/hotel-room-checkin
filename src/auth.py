@@ -102,7 +102,10 @@ def _make_principal(payload: dict) -> Principal:
 
 # ---------------- 密码与令牌 ----------------
 def hash_password(password: str) -> str:
-    """生成 盐$哈希 格式的密码摘要（PBKDF2-HMAC-SHA256，加盐）。"""
+    """生成 盐$哈希 格式的密码摘要（PBKDF2-HMAC-SHA256，加盐）。
+
+    每次注册/初始化都生成新盐，严禁在源码或文档中写入明文口令。
+    """
     salt = secrets.token_bytes(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _PBKDF2_ROUNDS)
     return f"{salt.hex()}${dk.hex()}"
@@ -134,7 +137,7 @@ def create_access_token(username: str, role: str,
 
 
 def decode_access_token(token: str) -> dict:
-    """解析并校验 JWT，失败返回 401。"""
+    """解析并校验 JWT，失败返回 401；签名密钥优先取环境变量 JWT_SECRET_KEY。"""
     try:
         return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
     except jwt.PyJWTError:
