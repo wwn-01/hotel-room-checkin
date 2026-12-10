@@ -44,9 +44,16 @@
 
   function fmtDate(v, withTime) {
     if (!v) return '—';
-    const d = new Date(Number(v) > 1e11 ? Number(v) : v);
+    // 后端 created_at 存的是「秒级」Unix 时间戳（如 1795088807.47）。
+    // 秒级值小于 1e11，若直接传给 new Date() 会被当成毫秒解析而回退到 1970 年，
+    // 因此需换算成毫秒；毫秒级（13 位）时间戳直接使用；
+    // 已是 "YYYY-MM-DD HH:mm:ss" 等可读字符串的，保持原有解析方式不变。
+    const n = Number(v);
+    const d = Number.isFinite(n) && n > 0
+      ? new Date(n > 1e11 ? n : n * 1000)
+      : new Date(v);
     if (isNaN(d.getTime())) return String(v);
-    const p = (n) => String(n).padStart(2, '0');
+    const p = (num) => String(num).padStart(2, '0');
     const base = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
     return withTime ? base + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) : base;
   }
