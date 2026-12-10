@@ -61,6 +61,17 @@ def init_db() -> None:
                 created_at REAL NOT NULL,
                 FOREIGN KEY(room_id) REFERENCES rooms(id)
             );
+            -- 普通用户提交的入住申请（生成一条入住工单记录，管理员可查看）
+            CREATE TABLE IF NOT EXISTS checkin_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                guest_name TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                checkin_date TEXT NOT NULL,
+                checkout_date TEXT NOT NULL,
+                room_no TEXT NOT NULL,
+                applicant TEXT NOT NULL,
+                created_at REAL NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS documents (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,

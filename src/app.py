@@ -375,6 +375,77 @@ async def create_workorder(payload: dict, user: dict = Depends(require_admin)):
         conn.close()
 
 
+@app.post("/api/checkin-request")
+async def create_checkin_request(payload: dict, user: dict = Depends(get_current_user)):
+    """普通用户提交入住申请：生成一条入住工单记录，管理员与其他登录用户均可查看。"""
+    labels = {
+        "guest_name": "客人姓名",
+        "phone": "联系电话",
+        "checkin_date": "入住日期",
+        "checkout_date": "退房日期",
+        "room_no": "房间号",
+    }
+    values = {}
+    for key, label in labels.items():
+        value = str(payload.get(key, "")).strip()
+        if not value:
+            error("请填写" + label)
+        if len(value) > 100:
+            error(label + "过长，请精简后重试")
+        values[key] = value
+    if not re.fullmatch(r"[0-9+\-\s]{6,20}", values["phone"]):
+        error("联系电话格式不正确")
+    for key in ("checkin_date", "checkout_date"):
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", values[key]):
+            error("日期格式应为 YYYY-MM-DD")
+    if values["checkout_date"] < values["checkin_date"]:
+        error("退房日期不能早于入住日期")
+
+    conn = connect()
+    try:
+        cursor = conn.execute(
+            "INSERT INTO checkin_requests"
+            "(guest_name, phone, checkin_date, checkout_date, room_no, applicant, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                values["guest_name"], values["phone"], values["checkin_date"],
+                values["checkout_date"], values["room_no"], user["username"], now(),
+            ),
+        )
+        conn.commit()
+        return {"ok": True, "id": cursor.lastrowid}
+    finally:
+        conn.close()
+
+
+@app.get("/api/checkin-requests")
+async def list_checkin_requests(user: dict = Depends(get_current_user)):
+    """入住申请工单列表：普通用户与管理员均可读取（管理员据此查看入住工单）。"""
+    conn = connect()
+    try:
+        rows = conn.execute(
+            "SELECT id, guest_name, phone, checkin_date, checkout_date, room_no, applicant, created_at "
+            "FROM checkin_requests ORDER BY id DESC"
+        ).fetchall()
+        return {
+            "requests": [
+                {
+                    "id": r["id"],
+                    "guest_name": r["guest_name"],
+                    "phone": r["phone"],
+                    "checkin_date": r["checkin_date"],
+                    "checkout_date": r["checkout_date"],
+                    "room_no": r["room_no"],
+                    "applicant": r["applicant"],
+                    "created_at": r["created_at"],
+                }
+                for r in rows
+            ]
+        }
+    finally:
+        conn.close()
+
+
 @app.get("/api/logs")
 async def logs(user: dict = Depends(get_current_user)):
     conn = connect()

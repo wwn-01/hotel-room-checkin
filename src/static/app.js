@@ -8,7 +8,7 @@
   };
 
   const state = {
-    user: null, rooms: [], logs: [], documents: [], history: [], reviews: [],
+    user: null, rooms: [], logs: [], checkinRequests: [], documents: [], history: [], reviews: [],
     roomFilter: 'all', roomSearch: '', orderType: 'all', orderSearch: '', logSearch: '',
     modalAction: null, busy: false, config: null, authMode: 'login'
   };
@@ -122,7 +122,9 @@
   async function loadAll() {
     showLoading(true);
     try {
-      const [roomRes, logRes] = await Promise.all([api('/rooms'), api('/logs')]);
+      const [roomRes, logRes, checkinRes] = await Promise.all([
+        api('/rooms'), api('/logs'), api('/checkin-requests')
+      ]);
       state.rooms = (roomRes.rooms || []).map(r => ({
         id: r[0], room_no: String(r[1]), status: r[2] || '', remark: r[3] || '',
         floor: parseInt(String(r[1]).charAt(0), 10) || 1
@@ -130,6 +132,7 @@
       state.logs = (logRes.logs || []).map(l => ({
         id: l[0], operator: l[1] || 'system', content: l[2] || '', create_time: l[3]
       })).sort((a, b) => (b.create_time || 0) - (a.create_time || 0));
+      state.checkinRequests = checkinRes.requests || [];
       renderRooms(); renderOrders(); renderLogs();
     } catch (e) {
       toast(e.message, 'error');
@@ -279,7 +282,7 @@
   }
 
   function orderEntries() {
-    return state.logs.map(l => {
+    const fromLogs = state.logs.map(l => {
       const isOrder = /工单/.test(l.content);
       const m = l.content.match(/工单\s*(\d+)/);
       return {
@@ -289,6 +292,18 @@
         operator: l.operator, content: l.content, time: l.create_time
       };
     }).filter(e => /工单|状态更新|房态/.test(e.content));
+    const fromRequests = (state.checkinRequests || []).map(r => ({
+      id: 'cr-' + r.id,
+      no: 'CR-' + String(r.id).padStart(4, '0'),
+      type: 'workorder',
+      typeLabel: '入住申请',
+      operator: r.applicant || '—',
+      content: '入住申请｜客人 ' + r.guest_name + '｜电话 ' + r.phone
+        + '｜房间 ' + r.room_no + '｜入住 ' + r.checkin_date + '｜退房 ' + r.checkout_date,
+      time: r.created_at
+    }));
+    return fromLogs.concat(fromRequests)
+      .sort((a, b) => (Number(b.time) || 0) - (Number(a.time) || 0));
   }
 
   function renderOrders() {
@@ -308,7 +323,7 @@
       <td class="align-right"><button class="link-btn" data-order="${e.id}" type="button">详情</button></td>
     </tr>`).join('');
     $$('#orderTableBody [data-order]').forEach(b => b.addEventListener('click', () => {
-      const e = list.find(x => x.id === Number(b.dataset.order));
+      const e = list.find(x => String(x.id) === String(b.dataset.order));
       if (!e) return;
       openModal('记录详情 · ' + e.no, [
         { key: 'd', type: 'html', full: true, html: `
@@ -321,6 +336,37 @@
           </div>` }
       ], null, true);
     }));
+  }
+
+  function openCheckinRequest() {
+    openModal('新建入住申请', [
+      { key: 'guest_name', label: '客人姓名', type: 'text', required: true, value: '', placeholder: '如：张三' },
+      { key: 'phone', label: '联系电话', type: 'tel', required: true, value: '', placeholder: '如：13800138000' },
+      { key: 'checkin_date', label: '入住日期', type: 'date', required: true, value: '' },
+      { key: 'checkout_date', label: '退房日期', type: 'date', required: true, value: '' },
+      { key: 'room_no', label: '房间号', type: 'text', required: true, value: '', placeholder: '如：401' }
+    ], async (v) => {
+      const required = [
+        ['guest_name', '客人姓名'], ['phone', '联系电话'],
+        ['checkin_date', '入住日期'], ['checkout_date', '退房日期'], ['room_no', '房间号']
+      ];
+      for (const pair of required) {
+        if (!v[pair[0]] || !String(v[pair[0]]).trim()) {
+          toast('请填写' + pair[1], 'error');
+          return false;
+        }
+      }
+      if (v.checkout_date < v.checkin_date) {
+        toast('退房日期不能早于入住日期', 'error');
+        return false;
+      }
+      try {
+        await api('/checkin-request', 'POST', v);
+        await loadAll();
+        toast('入住申请已提交，工单已生成', 'success');
+        return true;
+      } catch (e) { toast(e.message, 'error'); return false; }
+    });
   }
 
   function openNewOrder() {
@@ -634,6 +680,7 @@
         return true;
       } catch (e) { toast(e.message, 'error'); return false; }
     }));
+    $('#addCheckinBtn').addEventListener('click', openCheckinRequest);
     $('#addOrderBtn').addEventListener('click', openNewOrder);
     $('#addLogBtn').addEventListener('click', openNewLog);
 
