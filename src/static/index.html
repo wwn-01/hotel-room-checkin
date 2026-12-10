@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>山海旅居 · 房态与入住协同管理平台</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+<div id="loginView" class="login-view">
+  <div class="login-brand">
+    <div class="brand-top">
+      <div class="brand-logo">
+        <svg viewBox="0 0 48 48" width="34" height="34" fill="none"><path d="M8 40V14l16-8 16 8v26" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M4 40h40" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M17 40V27h14v13" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="24" cy="19" r="2.4" fill="currentColor"/></svg>
+      </div>
+      <div class="brand-name">山海旅居 <span>SHANHAI LODGE</span></div>
+    </div>
+    <div class="brand-hero">
+      <div class="hero-tag">酒店业务协同平台</div>
+      <h1>山海旅居 ·<br>房态与入住协同管理平台</h1>
+      <p>统一管理房态看板、入住退房工单与值班日志，并提供基于酒店正式业务资料的智能问答。业务数据仅保存在酒店内网。</p>
+    </div>
+    <div class="brand-bottom">© 2026 山海旅居 · 酒店业务系统</div>
+  </div>
+
+  <div class="login-panel">
+    <form class="login-box" id="loginForm">
+      <div class="login-head">
+        <h2 id="authTitle">账号登录</h2>
+        <p id="authSubtitle">请输入你的账号与密码</p>
+      </div>
+      <label class="field-label" for="usernameInput">账号</label>
+      <div class="input-wrap">
+        <input id="usernameInput" type="text" placeholder="请设置或输入账号" autocomplete="username" required>
+      </div>
+      <label class="field-label" for="passwordInput">密码</label>
+      <div class="password-wrap">
+        <input id="passwordInput" type="password" placeholder="请输入密码（至少 6 位）" autocomplete="current-password" required>
+        <button id="togglePwd" type="button" class="toggle-pwd">显示</button>
+      </div>
+      <div id="confirmRow" class="hidden">
+        <label class="field-label" for="confirmInput">确认密码</label>
+        <div class="password-wrap">
+          <input id="confirmInput" type="password" placeholder="请再次输入密码" autocomplete="new-password">
+        </div>
+      </div>
+      <div id="loginError" class="login-error"></div>
+      <button class="btn-login" type="submit" id="authSubmit">登 录 系 统</button>
+      <div class="auth-switch">
+        <span id="authSwitchText">还没有账号？</span>
+        <button type="button" id="authSwitchBtn">注册普通用户</button>
+      </div>
+      <div class="demo-accounts" id="demoAccounts">
+        <div class="demo-title">管理员固定账号 · 无需注册，点击快捷登录</div>
+        <button type="button" class="demo-account" data-user="admin" data-pass="admin123">
+          <span class="demo-role">管理员</span>
+          <span class="demo-cred">admin / admin123</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="appView" class="app-view hidden">
+  <aside class="sidebar">
+    <div class="side-brand">
+      <div class="side-logo">
+        <svg viewBox="0 0 48 48" width="26" height="26" fill="none"><path d="M8 40V14l16-8 16 8v26" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M4 40h40" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M17 40V27h14v13" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>
+      </div>
+      <div><strong>山海旅居</strong><small>协同管理平台</small></div>
+    </div>
+    <div class="side-section-title">业务工作台</div>
+    <nav class="side-nav" id="mainNav">
+      <button class="nav-item" data-page="rooms" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>房态看板</span>
+      </button>
+      <button class="nav-item" data-page="orders" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3h8l3 3v15H5V3h3z" stroke-linejoin="round"/><path d="M8 11h8M8 15h8M8 7h4" stroke-linecap="round"/></svg>
+        <span>入住与退房工单</span>
+      </button>
+      <button class="nav-item" data-page="logs" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h14v18H5z" stroke-linejoin="round"/><path d="M9 8h6M9 12h6M9 16h4" stroke-linecap="round"/></svg>
+        <span>值班日志</span>
+      </button>
+      <button class="nav-item" data-page="chat" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 15a4 4 0 0 1-4 4H8l-4 3V7a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8z" stroke-linejoin="round"/><path d="M8 9h8M8 13h5" stroke-linecap="round"/></svg>
+        <span>智能问答</span>
+      </button>
+      <button class="nav-item" data-page="admin" data-admin="true" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2 2-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21h-3v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1-2-2 .1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H4v-3h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1 2-2 .1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3h3v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1 2 2-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21v3h-.1a1.6 1.6 0 0 0-1.5 1z" stroke-linejoin="round"/></svg>
+        <span>问答管理</span>
+      </button>
+    </nav>
+    <div class="side-footer">
+      <div class="side-status"><i></i> 数据保存于酒店内网</div>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="mobileMenuBtn" class="mobile-menu" type="button">☰</button>
+        <div class="breadcrumb">业务工作台 <span>/</span> <strong id="breadcrumbCurrent">智能问答</strong></div>
+      </div>
+      <div class="topbar-right">
+        <div class="clock" id="clock"></div>
+        <div class="top-divider"></div>
+        <div class="user-chip">
+          <span class="user-avatar" id="userAvatar">住</span>
+          <div class="user-meta"><strong id="userName">住客服务</strong><small id="userRoleText">普通用户</small></div>
+          <button id="logoutBtn" class="logout-btn" type="button">退出</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <section id="page-rooms" class="page">
+        <div class="page-head">
+          <div><h1>房态看板</h1><p>实时掌握全店客房状态，点击卡片可快速处理房态</p></div>
+          <div class="page-actions">
+            <button class="btn btn-outline" data-refresh type="button">刷新数据</button>
+            <button class="btn btn-primary" id="addRoomBtn" data-admin type="button">+ 新增客房</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">客房列表 <span id="roomCountText" class="count-tag">0 间</span></div>
+            <div class="filter-row">
+              <div class="segmented" id="statusFilter">
+                <button class="active" data-status="all" type="button">全部</button>
+                <button data-status="available" type="button">可入住</button>
+                <button data-status="cleaning" type="button">清扫中</button>
+                <button data-status="maintenance" type="button">维修中</button>
+                <button data-status="other" type="button">其他</button>
+              </div>
+              <input id="roomSearch" class="search-input" type="text" placeholder="搜索房号或备注">
+            </div>
+          </div>
+          <div class="panel-body"><div id="roomGrid" class="room-grid"></div><div id="roomEmpty" class="empty-state hidden">暂无符合条件的客房</div></div>
+        </div>
+      </section>
+
+      <section id="page-orders" class="page">
+        <div class="page-head">
+          <div><h1>入住与退房工单</h1><p>工单创建与房态变更记录，便于交接与追踪</p></div>
+          <div class="page-actions">
+            <button class="btn btn-outline" data-refresh type="button">刷新数据</button>
+            <button class="btn btn-primary" id="addOrderBtn" data-admin type="button">+ 新建工单</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">工单列表 <span id="orderCountText" class="count-tag">0 条</span></div>
+            <div class="filter-row">
+              <div class="segmented" id="orderTypeFilter">
+                <button class="active" data-type="all" type="button">全部记录</button>
+                <button data-type="workorder" type="button">工单创建</button>
+                <button data-type="room" type="button">房态变更</button>
+              </div>
+              <input id="orderSearch" class="search-input" type="text" placeholder="搜索编号、操作人或内容">
+            </div>
+          </div>
+          <div class="panel-body table-wrap">
+            <table class="data-table">
+              <thead><tr><th>编号</th><th>记录类型</th><th>操作人</th><th>记录内容</th><th>创建时间</th><th class="align-right">操作</th></tr></thead>
+              <tbody id="orderTableBody"></tbody>
+            </table>
+            <div id="orderEmpty" class="empty-state hidden">暂无符合条件的记录</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-logs" class="page">
+        <div class="page-head">
+          <div><h1>值班日志</h1><p>记录前厅与客房协同过程中的重要事项</p></div>
+          <div class="page-actions">
+            <button class="btn btn-outline" data-refresh type="button">刷新数据</button>
+            <button class="btn btn-primary" id="addLogBtn" data-admin type="button">+ 写日志</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">日志记录 <span id="logCountText" class="count-tag">0 条</span></div>
+            <div class="filter-row"><input id="logSearch" class="search-input" type="text" placeholder="搜索操作人或内容"></div>
+          </div>
+          <div class="panel-body"><div id="logList" class="log-list"></div><div id="logEmpty" class="empty-state hidden">暂无符合条件的日志</div></div>
+        </div>
+      </section>
+
+      <section id="page-chat" class="page active">
+        <div class="page-head">
+          <div><h1>智能问答</h1><p>酒店业务咨询助手，依据正式业务资料为您解答</p></div>
+        </div>
+        <div class="chat-shell">
+          <div class="chat-main">
+            <div id="chatMessages" class="chat-messages"></div>
+            <form id="chatForm" class="chat-composer">
+              <textarea id="questionInput" rows="2" placeholder="请输入您想咨询的问题，例如：入住需要什么条件？"></textarea>
+              <button class="btn btn-primary" id="sendBtn" type="submit">发送</button>
+            </form>
+          </div>
+          <div class="chat-side">
+            <div class="chat-side-title">常见问题</div>
+            <button class="quick-q" type="button">入住需要什么条件？</button>
+            <button class="quick-q" type="button">退房时间是几点？</button>
+            <button class="quick-q" type="button">押金怎么收取？</button>
+            <button class="quick-q evidence-btn" id="evidenceBtn" data-admin type="button">模型调用证据（管理员）</button>
+            <div class="chat-side-note">回答仅依据酒店正式业务资料，资料未收录的问题请咨询前台。每条回答下方显示调用来源、耗时与编号，可在“模型调用证据”中核对。</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-admin" class="page">
+        <div class="page-head">
+          <div><h1>问答管理</h1><p>维护正式业务资料、查看咨询记录、人工审核回答</p></div>
+        </div>
+        <div class="admin-tabs">
+          <button class="active" data-tab="docs" type="button">知识库管理</button>
+          <button data-tab="history" type="button">问答历史</button>
+          <button data-tab="review" type="button">人工审核</button>
+        </div>
+
+        <div id="adminDocs" class="admin-panel active">
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">上传正式文档</div></div>
+            <div class="panel-body">
+              <form id="uploadForm" class="form-grid">
+                <div class="form-item"><label for="uploadFile">选择文档</label><input id="uploadFile" type="file" accept=".md,.txt" required></div>
+                <div class="form-item"><label for="uploadCategory">业务分类</label><select id="uploadCategory"></select></div>
+                <div class="form-item"><label for="uploadTitle">文档标题</label><input id="uploadTitle" type="text" placeholder="留空则使用文档内标题"></div>
+                <div class="form-item"><label for="uploadVersion">版本</label><input id="uploadVersion" type="text" value="1.0"></div>
+                <div class="form-item full"><button class="btn btn-primary" type="submit">上传并加入检索</button></div>
+              </form>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">已收录文档 <span id="docCountText" class="count-tag">0 份</span></div></div>
+            <div class="panel-body table-wrap">
+              <table class="data-table">
+                <thead><tr><th>文档标题</th><th>业务分类</th><th>版本</th><th>状态</th><th>更新时间</th><th class="align-right">操作</th></tr></thead>
+                <tbody id="docTableBody"></tbody>
+              </table>
+              <div id="docEmpty" class="empty-state hidden">暂无文档</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="adminHistory" class="admin-panel">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title">问答历史</div>
+              <div class="filter-row"><select id="historyFilter"><option value="">全部状态</option><option value="pending">待审核</option><option value="approved">已通过</option><option value="rejected">已退回</option></select></div>
+            </div>
+            <div class="panel-body table-wrap">
+              <table class="data-table">
+                <thead><tr><th>咨询人</th><th>问题</th><th>回答</th><th>参考资料</th><th>状态</th><th>时间</th></tr></thead>
+                <tbody id="historyTableBody"></tbody>
+              </table>
+              <div id="historyEmpty" class="empty-state hidden">暂无问答记录</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="adminReview" class="admin-panel">
+          <div id="reviewList" class="review-list"></div>
+          <div id="reviewEmpty" class="empty-state hidden">暂无待审核问答</div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="modalOverlay" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head"><h3 id="modalTitle">编辑</h3><button id="modalClose" class="modal-close" type="button">×</button></div>
+    <div id="modalBody" class="modal-body"></div>
+    <div class="modal-foot"><button id="modalCancel" class="btn btn-outline" type="button">取消</button><button id="modalSave" class="btn btn-primary" type="button">保存</button></div>
+  </div>
+</div>
+
+<div id="toastWrap" class="toast-wrap"></div>
+<div id="loadingMask" class="loading-mask hidden"><div class="spinner"></div><span>正在处理…</span></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
