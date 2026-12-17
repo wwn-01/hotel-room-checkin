@@ -1,0 +1,54 @@
+{
+  "captured_at": "2026-12-17T18:25:55.495704+08:00",
+  "note": "由 scripts/capture_model_evidence.py 对本地 Ollama 发起真实调用生成，非人工填写",
+  "environment": {
+    "provider": "本地 Ollama",
+    "ollama_base": "http://127.0.0.1:11434",
+    "chat_model": "deepseek-r1:1.5b",
+    "embedding_model": "nomic-embed-text"
+  },
+  "real_model_calls": 3,
+  "total_questions": 3,
+  "calls": [
+    {
+      "question": "押金怎么收",
+      "request_id": "97495c917412",
+      "provider": "本地 Ollama",
+      "model": "deepseek-r1:1.5b",
+      "status": "ok",
+      "elapsed_ms": 6988,
+      "answer": "押金的收取方式为支持现金支付和扫码支付。",
+      "sources": [
+        "押金标准",
+        "入住规则"
+      ],
+      "need_review": false
+    },
+    {
+      "question": "退房时间是几点",
+      "request_id": "b8d3c0c23eca",
+      "provider": "本地 Ollama",
+      "model": "deepseek-r1:1.5b",
+      "status": "ok",
+      "elapsed_ms": 9199,
+      "answer": "退房时间是14:00前。客人需在规定时间内退房并到前台办理退房手续。",
+      "sources": [
+        "退房时间"
+      ],
+      "need_review": false
+    },
+    {
+      "question": "什么情况下可以办理入住",
+      "request_id": "154f4f4d9b84",
+      "provider": "本地 Ollama",
+      "model": "deepseek-r1:1.5b",
+      "status": "ok",
+      "elapsed_ms": 8051,
+      "answer": "当房态显示\"可入住\"或\"清扫完成，质检通过\"时，用户可以办理入住。",
+      "sources": [
+        "入住规则"
+      ],
+      "need_review": false
+    }
+  ]
+}

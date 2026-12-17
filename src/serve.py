@@ -5,10 +5,12 @@ import uvicorn
 
 BASE = Path(__file__).resolve().parent
 
-# 公网部署：云端无法访问本机 localhost:11434 的 Ollama 服务，
-# 因此公网包默认以 DEMO_MODE 运行——保留完整页面、权限与交互，
-# 问答走正式资料的本地检索演示，不调用任何外部大模型接口。
-# 本地下载源码、启动 Ollama 后，将 DEMO_MODE=false 即启用真实 RAG 智能体。
+# 公网部署默认以 DEMO_MODE 运行（保留完整页面、权限与交互，问答走本地检索）。
+# 两种启用真实模型调用的方式：
+#   1) 云端：配置 LLM_API_KEY（OpenAI 兼容接口，如 DeepSeek/Qwen/OpenAI），
+#      generate_answer 会优先走云端大模型，无需本地 Ollama；
+#   2) 本地：设置 DEMO_MODE=false 并启动本机 Ollama（deepseek-r1:1.5b）。
+# 注意：配置 LLM_API_KEY 时即使 DEMO_MODE 为 true 也会真实调用云端模型。
 os.environ.setdefault("DEMO_MODE", "true")
 os.environ.setdefault("HOTEL_DB_PATH", str(BASE / "data" / "demo.sqlite3"))
 os.environ.setdefault("HOTEL_SEED_PATH", str(BASE / "data" / "demo-seed.json"))

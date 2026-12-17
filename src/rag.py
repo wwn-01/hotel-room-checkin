@@ -15,11 +15,15 @@ from config import (
     CHUNK_OVERLAP,
     CHUNK_SIZE,
     EMBED_MODEL,
+    LLM_API_KEY,
+    LLM_BASE_URL,
+    LLM_MODEL,
     MAX_QUESTION_LENGTH,
     MIN_SCORE,
     OFFICIAL_DIR,
     OLLAMA_BASE,
     TOP_K,
+    cloud_llm_enabled,
 )
 from db import add_llm_call, connect, now
 
@@ -63,6 +67,39 @@ def ollama_post(path: str, payload: dict, timeout: int = 120) -> dict:
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def cloud_chat(prompt: str, timeout: int = 60) -> str:
+    """调用 OpenAI 兼容的云端大模型接口（DeepSeek / Qwen / OpenAI 等）。
+
+    使用标准库 urllib，不新增第三方依赖；请求头带 Bearer 密钥，
+    密钥只从环境变量读取，绝不写入日志或仓库。
+    """
+    payload = {
+        "model": LLM_MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "stream": False,
+        "temperature": 0.2,
+    }
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        LLM_BASE_URL,
+        data=data,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + LLM_API_KEY,
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        result = json.loads(resp.read().decode("utf-8"))
+    choices = result.get("choices") or []
+    if not choices:
+        raise RuntimeError("云端模型未返回任何候选答案")
+    content = choices[0].get("message", {}).get("content", "")
+    if not content:
+        raise RuntimeError("云端模型返回内容为空")
+    return strip_think(content)
 
 
 def is_blocked_name(name: str) -> bool:
@@ -437,6 +474,49 @@ def generate_answer(query: str, username: str = "") -> dict:
             "answer": answer, "sources": [], "score": 0.0,
             "need_review": True, "meta": meta,
         }
+
+    # 云端模型模式：检索走本地词法匹配（不依赖 Ollama 向量服务），
+    # 生成交给 OpenAI 兼容接口。公网部署配置 LLM_API_KEY 后即可真实调用大模型。
+    if cloud_llm_enabled():
+        hits = demo_retrieve(question)
+        if not hits:
+            meta = _meta(request_id, "云端模型（未触发：无可靠资料）", LLM_MODEL, started_at,
+                         "no_source", perf_start=started)
+            _record_call(username, request_id, "no_source", LLM_MODEL, question,
+                         NO_SOURCE_ANSWER, started_at, meta["elapsed_ms"], "no_source",
+                         "检索无可靠命中，未调用模型")
+            return {
+                "answer": NO_SOURCE_ANSWER, "sources": [], "score": 0.0,
+                "need_review": True, "meta": meta,
+            }
+        prompt = build_prompt(question, hits)
+        error = ""
+        try:
+            answer = cloud_chat(prompt)
+            status = "ok"
+            provider = "云端 OpenAI 兼容接口"
+        except Exception as exc:
+            answer = SERVICE_ERROR_ANSWER
+            status = "error"
+            provider = "云端 OpenAI 兼容接口"
+            error = str(exc)
+        sources = []
+        for hit in hits:
+            if hit["title"] not in sources:
+                sources.append(hit["title"])
+        meta = _meta(request_id, provider, LLM_MODEL, started_at, status, perf_start=started)
+        _record_call(username, request_id, "cloud_chat" if status == "ok" else "cloud_error",
+                     LLM_MODEL, question, answer, started_at, meta["elapsed_ms"], status, error)
+        out = {
+            "answer": answer,
+            "sources": sources,
+            "score": round(hits[0]["score"], 4),
+            "need_review": status != "ok" or hits[0]["score"] < 0.35,
+            "meta": meta,
+        }
+        if error:
+            out["error"] = error
+        return out
 
     if DEMO_MODE:
         result = generate_demo_answer(question)

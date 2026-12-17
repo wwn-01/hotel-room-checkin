@@ -223,11 +223,23 @@ async def public_config():
         last_call = None
     finally:
         conn.close()
+    from config import cloud_llm_enabled, LLM_MODEL
+
+    if cloud_llm_enabled():
+        mode = "cloud"
+        active_model = LLM_MODEL
+    elif DEMO_MODE:
+        mode = "demo"
+        active_model = "demo-index"
+    else:
+        mode = "internal"
+        active_model = CHAT_MODEL
     return {
         "chat_model": CHAT_MODEL,
         "embedding_model": EMBED_MODEL,
+        "active_model": active_model,
         "llm_provider": LLM_PROVIDER,
-        "mode": "demo" if DEMO_MODE else "internal",
+        "mode": mode,
         "max_question_length": MAX_QUESTION_LENGTH,
         "last_call": last_call,
     }

@@ -17,6 +17,20 @@ SEED_PATH = Path(os.environ.get("HOTEL_SEED_PATH", str(DATA_DIR / "seed.json")))
 
 DEMO_MODE = os.environ.get("DEMO_MODE", "").lower() in {"1", "true", "yes", "on"}
 
+# 云端 OpenAI 兼容大模型接口（可选，默认关闭）。
+# 配置 LLM_API_KEY 后，公网部署无需本地 Ollama 也能真实调用大模型，
+# 从而让"模型接入"在任何环境都可验证；未配置时完全走本地逻辑，行为不变。
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "").strip()
+LLM_BASE_URL = os.environ.get(
+    "LLM_BASE_URL", "https://api.deepseek.com/v1/chat/completions"
+).strip()
+LLM_MODEL = os.environ.get("LLM_MODEL", "deepseek-chat").strip()
+
+
+def cloud_llm_enabled() -> bool:
+    """是否配置了可用的云端模型接口。密钥、地址、模型三者齐全才算启用。"""
+    return bool(LLM_API_KEY and LLM_BASE_URL and LLM_MODEL)
+
 
 def is_internal_ip(address: str) -> bool:
     try:
@@ -49,7 +63,12 @@ OLLAMA_BASE = validate_ollama_base(
 )
 CHAT_MODEL = "deepseek-r1:1.5b"
 EMBED_MODEL = "nomic-embed-text"
-LLM_PROVIDER = "本地 Ollama" if not DEMO_MODE else "演示检索（未调用大模型）"
+if cloud_llm_enabled():
+    LLM_PROVIDER = "云端 OpenAI 兼容接口"
+elif not DEMO_MODE:
+    LLM_PROVIDER = "本地 Ollama"
+else:
+    LLM_PROVIDER = "演示检索（未调用大模型）"
 
 MAX_QUESTION_LENGTH = 500
 MAX_LOG_LENGTH = 500

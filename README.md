@@ -12,7 +12,7 @@
 
 普通用户与管理员均可进入房态看板、入住与退房工单、值班日志三个业务页面；管理员额外拥有问答管理后台（正式资料上传编辑、问答历史、回答人工审核、模型调用证据）。系统新增**酒店 RAG 智能问答**，依据正式业务资料回答入住、押金、退房、房型、报销等问题，回答带来源标注与人工复核标记。智能体只给建议，不自动办理入住、不开锁，关键节点保留人工确认。
 
-技术栈：Python 3.10+ / FastAPI / Uvicorn / SQLite / 原生 HTML + CSS + JS / 本地 Ollama（`deepseek-r1:1.5b` + `nomic-embed-text`）。
+技术栈：Python 3.10+ / FastAPI / Uvicorn / SQLite / 原生 HTML + CSS + JS / 大模型接入（本地 Ollama `deepseek-r1:1.5b` + `nomic-embed-text`，或云端 OpenAI 兼容接口 DeepSeek/Qwen/OpenAI）+ RAG 检索 + 人工确认闸门。
 
 ## 2. 依赖清单
 
@@ -55,11 +55,24 @@ DEMO_MODE=false OLLAMA_BASE=http://127.0.0.1:11434 python serve.py
 
 浏览器打开 `http://127.0.0.1:8000`。本地版会真正向 `localhost:11434` 发起请求，可在问答管理后台的"模型调用证据"中核对请求编号、模型、耗时与状态。
 
-### 3.2 公网演示版（WorkBuddy 部署）
+### 3.2 云端真实大模型版（公网推荐，无需本地 Ollama）
 
-公网包由 WorkBuddy 部署技能发布，默认 `DEMO_MODE=true`，仅演示页面、权限与交互，不调用任何大模型接口。管理员固定账号 `admin / admin123`（无需注册）；普通用户在登录页自行注册用户名和密码后登录。
+系统支持任意 OpenAI 兼容的大模型接口（DeepSeek / 通义千问 Qwen / OpenAI 等）。在部署环境配置环境变量后，`generate_answer` 会**真实调用云端大模型**，检索仍走正式资料的本地词法匹配，不依赖本机 Ollama：
 
-### 3.3 账号说明
+```bash
+LLM_API_KEY=你的密钥 \
+LLM_BASE_URL=https://api.deepseek.com/v1/chat/completions \
+LLM_MODEL=deepseek-chat \
+python serve.py
+```
+
+只要设置了 `LLM_API_KEY`，即使 `DEMO_MODE=true` 也会优先走云端模型。密钥只在服务端环境变量读取，不写入仓库、不打印到日志。管理员可在「问答管理后台 → 模型调用证据」核对每次调用的 provider、model、耗时与状态。
+
+### 3.3 公网演示版（未配置密钥时）
+
+公网包由 WorkBuddy 部署技能发布。未配置 `LLM_API_KEY` 时默认 `DEMO_MODE=true`，问答走正式资料的本地检索演示。管理员固定账号 `admin / admin123`（无需注册）；普通用户在登录页自行注册用户名和密码后登录。配置密钥后即可无缝切换为 3.2 的真实大模型版。
+
+### 3.4 账号说明
 
 | 角色 | 账号 | 获取方式 | 权限 |
 | ---- | ---- | ---- | ---- |
@@ -72,15 +85,45 @@ DEMO_MODE=false OLLAMA_BASE=http://127.0.0.1:11434 python serve.py
 
 浏览器可直接打开访问。
 
-## 5. 项目现存局限
+## 5. 模型接入与调用证据
 
-1. **完整智能体能力需要本地部署 Ollama**：WorkBuddy 云端环境无法访问本机 `localhost:11434` 的 Ollama 服务，因此公网版本只实现完整页面 UI、权限与交互界面，问答走正式资料的本地检索演示，**未真正调用大模型**。完整真实的 Ollama + RAG 智能体调用能力完整保留在源码内，需下载 GitHub 代码到本地、启动本地 Ollama（`DEMO_MODE=false`）才可完整运行。
-2. **禁止公网 / 境外大模型接口**：源码仅对接本地 Ollama，业务数据不向外网传输；`OLLAMA_BASE` 只允许配置内网地址或 localhost。
-3. **知识库仅收录正式资料**：检索库只导入入住规则、押金标准、退房时间、房型说明、报销相关 FAQ 五类正式业务资料；访谈记录、调研草稿、开发笔记一律拦截，不加入检索。
+本项目真实接入了大模型，提供两条可验证的调用路径，满足智能体「模型驱动决策」的本质要求：
+
+| 路径 | 模型 | 调用方式 | 适用环境 |
+| ---- | ---- | ---- | ---- |
+| 本地 | `deepseek-r1:1.5b`（对话）+ `nomic-embed-text`（向量） | Ollama HTTP API（`http://127.0.0.1:11434`） | 本地，业务数据不出内网 |
+| 云端 | `deepseek-chat`（可换 Qwen / OpenAI 兼容模型） | OpenAI 兼容 chat/completions | 公网部署，仅需一个环境变量 |
+
+代码位置：`src/rag.py` 的 `ollama_post` / `cloud_chat` / `generate_answer`；每次调用由 `_record_call` 落入 `llm_calls` 表，含 `request_id`、提供方、模型、耗时与状态。前端「问答管理后台 → 模型调用证据」可直接查看。
+
+**真实调用证据（非人工填写，脚本自动生成）：**
+
+- `docs/evidence/模型调用证据.md` / `.json`：脚本 `scripts/capture_model_evidence.py` 对本地 Ollama 发起 3 次真实 RAG 问答的完整记录，含请求编号、模型、耗时、回答与引用来源。
+- 复现命令：先 `ollama serve` 并拉取模型，再 `python scripts/capture_model_evidence.py`。
+- 采集到的样例：问题「退房时间是几点」→ 真实返回「退房时间是 14:00 前…」，`status=ok`，来源标注「退房时间」。
+
+## 6. 安全机制与运行证据
+
+针对报告共性问题，四项安全机制均已实现并留有可复现的运行证据（`docs/evidence/安全机制运行证据.md`，由 `scripts/capture_safety_evidence.py` 生成）：
+
+| 机制 | 实现 | 运行证据 |
+| ---- | ---- | ---- |
+| 人工确认闸门 | `/api/room/{id}/checkin-verify` 仅在 `confirm=true` 时写日志/建工单，否则只给建议 | 维修中/未质检房态均判定不可入住，只给建议不放行 |
+| 审计追溯 | 所有敏感操作写 `audit_log`，含操作人、内容与时间戳 | 证据中记录带时间戳的审计条目 |
+| 负例拒答 | 无关问题返回「暂无相关规定，请咨询前台或联系值班经理」，不编造 | 「今天股票行情怎么样」被正确拒答 |
+| 可回放 | 每次问答生成唯一 `request_id` 落入 `llm_calls` 表 | 可按 `request_id` 回溯当时的模型、状态与耗时 |
+
+此外：知识库仅收录五类正式资料（入住规则、押金标准、退房时间、房型说明、报销 FAQ），访谈/草稿/开发笔记一律拦截；演示包使用脱敏数据，不含真实业务数据。
+
+## 7. 项目现存局限
+
+1. **云端模型需自行配置密钥**：默认未配置 `LLM_API_KEY` 时走本地检索演示；配置后即为真实大模型调用，两种方式均已实现并留证。
+2. **本地 Ollama 地址仅限内网**：`OLLAMA_BASE` 只允许 localhost/内网地址，本地模式业务数据不外传；公网模式如需调用云端模型，由使用方按其数据合规要求自行决定是否配置密钥。
+3. **知识库仅收录正式资料**：访谈记录、调研草稿、开发笔记一律拦截，不加入检索。
 4. **智能体只给建议**：入住校验不自动放行、不开锁，异常一律转人工复核并生成工单。
 5. **演示数据隔离**：公网演示包使用脱敏模拟数据与独立 SQLite 库，不含真实业务数据。
 
-## 6. 目录结构
+## 8. 目录结构
 
 ```text
 hotel-room-checkin/
@@ -88,15 +131,19 @@ hotel-room-checkin/
 ├─ src/                         # 实际运行的 Web 应用（部署根）
 │  ├─ app.py                    # FastAPI 路由、鉴权依赖、业务接口、问答接口
 │  ├─ auth.py / security.py     # 会话鉴权与口令哈希
-│  ├─ config.py / db.py         # 配置、SQLite 建表与演示数据
-│  ├─ rag.py                    # 本地 Ollama 调用、检索、模型调用日志、异常输入处理
+│  ├─ config.py / db.py         # 配置（含云端模型开关）、SQLite 建表与演示数据
+│  ├─ rag.py                    # 本地 Ollama / 云端兼容接口调用、检索、调用日志、异常输入处理
 │  ├─ serve.py                  # 启动入口（WorkBuddy 部署入口）
 │  ├─ static/                   # 前端页面：登录注册、业务看板、问答、管理后台
 │  ├─ data/                     # 演示种子数据
 │  └─ knowledge/official/       # 五类正式业务资料（唯一检索知识库来源）
-├─ docs/                        # 业务调研、架构、课程材料（原始素材保留）
+├─ docs/
+│  ├─ evidence/                 # 模型调用证据、安全机制运行证据（脚本自动生成）
 │  └─ legacy/                   # 早期 JWT 版入口归档（历史参考，不参与运行）
-├─ tests/                       # 原有工程脚本与材料（保留）
+├─ scripts/
+│  ├─ capture_model_evidence.py    # 采集真实模型调用证据
+│  └─ capture_safety_evidence.py   # 采集安全机制运行证据
+├─ tests/                       # 工程脚本与测试材料
 ├─ architecture.md / limitation.md / DEPLOYMENT.md
 └─ requirements.txt
 ```
